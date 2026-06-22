@@ -5,10 +5,13 @@ Run standalone: python mailer.py
 import logging
 import os
 import smtplib
+import urllib.request
+import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 
 from dotenv import load_dotenv
 
@@ -22,8 +25,10 @@ log = logging.getLogger(__name__)
 GMAIL_LOGIN   = os.getenv("GMAIL_LOGIN")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")
 GMAIL_FROM    = os.getenv("GMAIL_FROM")
+GMAIL_FROM_NAME = os.getenv("GMAIL_FROM_NAME", "")
 RECIPIENT     = os.getenv("DIGEST_RECIPIENT")
 MAX_AGE_HOURS = int(os.getenv("ARTICLE_MAX_AGE_HOURS", 24))
+NASA_IOTD_FEED = "https://www.nasa.gov/feeds/iotd-feed/"
 
 
 # ---------------------------------------------------------------------------
@@ -50,20 +55,50 @@ def _fetch_articles(session) -> list[Article]:
 # ---------------------------------------------------------------------------
 
 def _group_by_tag(articles: list[Article]) -> dict[str, list[Article]]:
-    """Group articles by their first tag. Untagged go to 'General'."""
+    """Group articles by their first tag. Untagged go to 'General'. NASA always sorts first."""
     groups: dict[str, list[Article]] = defaultdict(list)
     for article in articles:
-        tag = (article.tags[0].title() if article.tags else "General")
+        raw = article.tags[0] if article.tags else "general"
+        tag = "NASA" if raw.lower() == "nasa" else raw.title()
         groups[tag].append(article)
-    return dict(sorted(groups.items()))
+    return dict(sorted(groups.items(), key=lambda kv: (0 if kv[0] == "NASA" else 1, kv[0])))
+
+
+def _fetch_nasa_iotd() -> dict | None:
+    """Fetch the latest NASA Image of the Day from the IOTD RSS feed.
+    Returns dict with 'url' and 'title', or None on failure."""
+    try:
+        with urllib.request.urlopen(NASA_IOTD_FEED, timeout=10) as resp:
+            root = ET.fromstring(resp.read())
+        item = root.find("channel/item")
+        if item is None:
+            return None
+        enclosure = item.find("enclosure")
+        if enclosure is None:
+            return None
+        image_url = enclosure.get("url")
+        title = item.findtext("title") or "NASA Image of the Day"
+        if image_url:
+            return {"url": image_url, "title": title}
+    except Exception as exc:
+        log.warning("failed to fetch NASA IOTD: %s", exc)
+    return None
 
 
 def _render_html(articles: list[Article], date_str: str) -> str:
     groups = _group_by_tag(articles)
+    apod = _fetch_nasa_iotd() if "NASA" in groups else None
 
     sections = []
     for tag, items in groups.items():
         rows = []
+        if tag == "NASA" and apod:
+            rows.append(f"""
+            <div style="margin-bottom:20px;text-align:center;">
+              <img src="{apod['url']}" alt="{apod.get('title', 'NASA Image of the Day')}"
+                   style="max-width:100%;border-radius:6px;">
+              <div style="font-size:12px;color:#666;margin-top:6px;font-style:italic;">{apod.get('title', 'NASA Image of the Day')}</div>
+            </div>""")
         for a in items:
             pub = a.published_at.strftime("%b %d, %H:%M") if a.published_at else ""
             rows.append(f"""
@@ -118,7 +153,7 @@ def _render_plaintext(articles: list[Article], date_str: str) -> str:
 def _send(subject: str, html: str, plaintext: str):
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"]    = GMAIL_FROM
+    msg["From"]    = formataddr((GMAIL_FROM_NAME, GMAIL_FROM)) if GMAIL_FROM_NAME else GMAIL_FROM
     msg["To"]      = RECIPIENT
 
     msg.attach(MIMEText(plaintext, "plain", "utf-8"))

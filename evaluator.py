@@ -17,7 +17,7 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [evaluator] %(levelname)s %(message)s")
 log = logging.getLogger(__name__)
 
-MODEL = os.getenv("OLLAMA_MODEL", "mistral-small:24b")
+MODEL = os.getenv("OLLAMA_MODEL", "gemma4:12b")
 HOST  = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 
 SYSTEM_PROMPT = """\
@@ -26,6 +26,11 @@ is relevant to the following interest areas: cybersecurity, vulnerabilities, sec
 advisories, Docker, containers, cloud infrastructure, virtualization, Proxmox, homelab,
 AI, VMware, machine learning, EVs, Linux, tech advances in general, AI and LLMs. Particularly
 interested in vulnerabilities related to Windows Server 2016-2022, Windows 11, and vSphere 8.
+ALWAYS include NASA's image of the day and anything published in NASA's news feed as relevant,
+regardless of topic. Group them under a NASA tag, and always present the image first and NASA category 
+first in the tags list. I am also concerned about LGBTQIA+ issues and political and legal developments
+concerning civil rights for maginalized populations. These should all be grouped under a "social 
+justice" tag. I am not interested in celebrity gossip, sports, or entertainment news.
 
 Respond ONLY with a valid JSON object in this exact format:
 {"relevant": true/false, "summary": "2-3 sentence summary if relevant, empty string if not", "tags": ["tag1", "tag2"]}

@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -sI \"https://www.nasa.gov/feeds/iotd-feed/\")",
+      "Bash(curl -s \"https://www.nasa.gov/feeds/iotd-feed/\")"
+    ]
+  }
+}

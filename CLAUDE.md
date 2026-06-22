@@ -32,6 +32,7 @@ python fetcher.py      # fetch only
 python evaluator.py    # evaluate pending articles only
 python mailer.py       # send today's digest only
 python main.py         # full pipeline (cron entry point)
+python main.py --reset # delete all articles then run full pipeline (testing only)
 python cleanup.py      # housekeeping run
 ```
 
@@ -59,7 +60,10 @@ main.py
         - if is_relevant key missing from JSON: treated as relevant=false
   └── mailer.py
         - pulls is_relevant=true, emailed_at IS NULL, fetched within ARTICLE_MAX_AGE_HOURS
-        - groups articles by first tag (title-cased), untagged → "General"
+        - groups articles by first tag; NASA tag normalized to uppercase, always sorted first
+        - untagged articles → "General"
+        - if NASA articles present: fetches current image from NASA IOTD RSS feed and injects
+          it at the top of the NASA section (no API key required)
         - sends HTML + plaintext multipart digest via Gmail SMTP (port 587, STARTTLS)
         - From: GMAIL_FROM (alias), authenticated as GMAIL_LOGIN
         - sets emailed_at on all sent articles only after successful send
@@ -179,6 +183,9 @@ is relevant to the following interest areas: cybersecurity, vulnerabilities, sec
 advisories, Docker, containers, cloud infrastructure, virtualization, Proxmox, homelab,
 AI, VMware, machine learning, EVs, Linux, tech advances in general, AI and LLMs. Particularly
 interested in vulnerabilities related to Windows Server 2016-2022, Windows 11, and vSphere 8.
+ALWAYS include NASA's image of the day and anything published in NASA's news feed as relevant,
+regardless of topic. Group them under a NASA tag, and always present the image first and NASA
+category first in the tags list.
 
 Respond ONLY with a valid JSON object in this exact format:
 {"relevant": true/false, "summary": "2-3 sentence summary if relevant, empty string if not", "tags": ["tag1", "tag2"]}
@@ -220,3 +227,6 @@ Title: {article.title}
 
 See `TODO.md` for the full list. High priority before production cron use:
 - Ars Technica appears as two sources — duplicate articles possible in digest
+- NASA IOTD feed (`https://www.nasa.gov/feeds/iotd-feed/`) cannot be used as a fetcher
+  source — pages are image-only with no extractable text, articles will land in `status=error`.
+  The IOTD image is fetched separately by the mailer for display in the NASA section header.

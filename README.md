@@ -20,6 +20,7 @@ python fetcher.py      # fetch only
 python evaluator.py    # evaluate pending articles only
 python mailer.py       # send today's digest only
 python main.py         # full pipeline (cron entry point)
+python main.py --reset # delete all articles, then run full pipeline (testing only)
 python cleanup.py      # remove old / irrelevant articles per .env settings
 ```
 
@@ -115,6 +116,16 @@ python main.py
 | `summary` | TEXT | 2–3 sentence summary from Ollama |
 | `tags` | JSON | Topic tags from Ollama |
 | `emailed_at` | DATETIME | Set by mailer on send |
+
+---
+
+## Digest Behavior
+
+- Articles are grouped by their first tag and sorted alphabetically, with **NASA always first**
+- When NASA articles are present, the digest opens the NASA section with the current [NASA Image of the Day](https://www.nasa.gov/image-of-the-day/) fetched live from the IOTD RSS feed
+- Untagged articles are grouped under "General"
+
+> **Note:** The NASA IOTD feed (`https://www.nasa.gov/feeds/iotd-feed/`) is image-only with minimal text, so adding it as a fetcher source will result in `status=error` for those entries. The image is fetched separately by the mailer and does not require a source entry in the database.
 
 ---
 
